@@ -1,3 +1,5 @@
+import type { StudentProfile } from "@/lib/profile";
+
 type IconName =
   | "overview"
   | "users"
@@ -8,6 +10,29 @@ type IconName =
   | "activity"
   | "chart"
   | "arrow";
+
+type AdminStudentProfile = StudentProfile & {
+  date_of_birth?: string | null;
+};
+
+function formatDateOfBirth(dateOfBirth: string | null | undefined): string {
+  if (!dateOfBirth) {
+    return "Not provided";
+  }
+
+  const parsedDate = new Date(`${dateOfBirth}T00:00:00.000Z`);
+
+  if (Number.isNaN(parsedDate.getTime())) {
+    return "Not provided";
+  }
+
+  return new Intl.DateTimeFormat("en-GB", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(parsedDate);
+}
 
 function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
   const common = {
@@ -130,8 +155,12 @@ const quickActions = [
 
 export default function AdminDashboard({
   ownerEmail,
+  registeredUsers,
+  profiles,
 }: {
   ownerEmail: string;
+  registeredUsers: number;
+  profiles: AdminStudentProfile[];
 }) {
   return (
     <div className="min-h-screen bg-[#090d16] text-[#e9edf5]">
@@ -291,14 +320,97 @@ export default function AdminDashboard({
                     </span>
                   </div>
                   <p className="mt-5 text-3xl font-semibold tracking-[-0.04em] text-[#f0f3f9]">
-                    <span aria-label="Not available">—</span>
+                    {card.label === "Registered users" ? (
+                      registeredUsers
+                    ) : (
+                      <span aria-label="Not available">—</span>
+                    )}
                   </p>
                   <p className="mt-2 text-[10px] text-[#77849a]">
-                    Awaiting data connection
+                    {card.label === "Registered users"
+                      ? "Student profiles registered"
+                      : "Awaiting data connection"}
                   </p>
                 </article>
               ))}
             </div>
+          </section>
+
+          <section className="mt-8" aria-labelledby="student-directory-heading">
+            <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#657187]">
+                  Student records
+                </p>
+                <h2
+                  id="student-directory-heading"
+                  className="mt-1 text-base font-semibold text-[#e7ecf5]"
+                >
+                  Student directory
+                </h2>
+              </div>
+              <span className="text-[11px] text-[#78849a]">
+                {profiles.length} {profiles.length === 1 ? "student" : "students"}
+              </span>
+            </div>
+            {profiles.length === 0 ? (
+              <div className="flex min-h-[220px] flex-col items-center justify-center rounded-xl border border-dashed border-[#293448] bg-[#0f1622] px-5 py-8 text-center">
+                <span className="grid size-11 place-items-center rounded-xl border border-[#2a3b5a] bg-[#1b2940] text-[#8eacff]">
+                  <Icon name="users" size={20} />
+                </span>
+                <h3 className="mt-4 text-sm font-medium text-[#dce3ef]">
+                  No student profiles yet
+                </h3>
+                <p className="mt-2 max-w-sm text-xs leading-5 text-[#7d899d]">
+                  Student records will appear here when profiles are available.
+                </p>
+              </div>
+            ) : (
+              <div className="overflow-hidden rounded-xl border border-[#212b3b] bg-gradient-to-br from-[#121a27] to-[#101621]">
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[900px] text-left text-xs">
+                    <thead className="border-b border-[#263246] bg-[#111a29] text-[10px] uppercase tracking-[0.08em] text-[#78849a]">
+                      <tr>
+                        <th className="px-4 py-3 font-semibold">Full name</th>
+                        <th className="px-4 py-3 font-semibold">Roll number</th>
+                        <th className="px-4 py-3 font-semibold">Date of birth</th>
+                        <th className="px-4 py-3 font-semibold">Department</th>
+                        <th className="px-4 py-3 font-semibold">Branch</th>
+                        <th className="px-4 py-3 font-semibold">Admission year</th>
+                        <th className="px-4 py-3 font-semibold">Graduation year</th>
+                        <th className="px-4 py-3 font-semibold">Current semester</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#1e2939] text-[#c2ccdb]">
+                      {profiles.map((profile) => (
+                        <tr key={profile.id} className="transition hover:bg-[#172235]">
+                          <td className="whitespace-nowrap px-4 py-3 font-medium text-[#e3e8f2]">
+                            {profile.full_name || "—"}
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-3">
+                            {profile.roll_number || "—"}
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-3">
+                            {formatDateOfBirth(profile.date_of_birth)}
+                          </td>
+                          <td className="px-4 py-3">{profile.department || "—"}</td>
+                          <td className="px-4 py-3">{profile.branch || "—"}</td>
+                          <td className="whitespace-nowrap px-4 py-3">
+                            {profile.admission_year ?? "—"}
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-3">
+                            {profile.graduation_year ?? "—"}
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-3">
+                            {profile.current_semester ?? "—"}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
           </section>
 
           <div className="mt-6 grid gap-5 xl:grid-cols-[1.15fr_0.85fr]">
