@@ -22,6 +22,33 @@ function parseSmallInt(value: string): number | null {
   return Number.isInteger(parsed) && parsed <= 32767 ? parsed : null;
 }
 
+function parseDateOfBirth(value: string): string | null | undefined {
+  if (!value) {
+    return null;
+  }
+
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return undefined;
+  }
+
+  const [year, month, day] = value.split("-").map(Number);
+  const parsedDate = new Date(0);
+  parsedDate.setUTCHours(0, 0, 0, 0);
+  parsedDate.setUTCFullYear(year, month - 1, day);
+
+  if (
+    year < 1 ||
+    parsedDate.getUTCFullYear() !== year ||
+    parsedDate.getUTCMonth() !== month - 1 ||
+    parsedDate.getUTCDate() !== day ||
+    value > new Date().toISOString().slice(0, 10)
+  ) {
+    return undefined;
+  }
+
+  return value;
+}
+
 export async function updateProfileAction(
   _previousState: ProfileSetupState,
   formData: FormData
@@ -40,6 +67,7 @@ export async function updateProfileAction(
   }
 
   const fullName = formValue(formData, "fullName");
+  const dateOfBirth = parseDateOfBirth(formValue(formData, "dateOfBirth"));
   const rollNumber = formValue(formData, "rollNumber");
   const department = formValue(formData, "department");
   const branch = formValue(formData, "branch");
@@ -49,6 +77,10 @@ export async function updateProfileAction(
 
   if (!fullName || fullName.length > 100) {
     return { error: "Enter a full name of 100 characters or fewer." };
+  }
+
+  if (dateOfBirth === undefined) {
+    return { error: "Enter a valid date of birth that is not in the future." };
   }
 
   if (!rollNumber || rollNumber.length > 50) {
@@ -79,6 +111,7 @@ export async function updateProfileAction(
     .from("profiles")
     .update({
       full_name: fullName,
+      date_of_birth: dateOfBirth,
       roll_number: rollNumber,
       department,
       branch,

@@ -166,11 +166,15 @@ function Sidebar({
           <div className="term-icon"><Icon name="calendar" size={16} /></div>
           <div><span className="term-caption">CURRENT TERM</span><strong>Autumn semester</strong><small>2026 – 2027</small></div>
         </div>
-        <div className="profile-button">
+        <a
+          href="/profile/setup"
+          className="profile-button"
+          aria-label="Edit your student profile"
+        >
           <span className="avatar">{initials}</span>
           <span className="profile-copy"><strong>{displayName}</strong><small>{email}</small></span>
           <span className="profile-menu">···</span>
-        </div>
+        </a>
       </div>
     </aside>
   );

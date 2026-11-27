@@ -22,6 +22,7 @@ export const DEPARTMENTS = [
 export type StudentProfile = {
   id: string;
   full_name: string | null;
+  date_of_birth: string | null;
   roll_number: string | null;
   department: string | null;
   branch: string | null;

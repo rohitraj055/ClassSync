@@ -15,9 +15,11 @@ const initialState: ProfileSetupState = {};
 export default function ProfileForm({
   profile,
   suggestedName,
+  maxDate,
 }: {
   profile: StudentProfile;
   suggestedName: string;
+  maxDate: string;
 }) {
   const [state, formAction, pending] = useActionState(updateProfileAction, initialState);
   const storedDepartment = profile.department ?? "";
@@ -56,6 +58,18 @@ export default function ProfileForm({
             maxLength={100}
             defaultValue={profile.full_name?.trim() || suggestedName}
             required
+          />
+        </div>
+
+        <div className="profile-field">
+          <label htmlFor="dateOfBirth">Date of birth</label>
+          <input
+            id="dateOfBirth"
+            name="dateOfBirth"
+            type="date"
+            autoComplete="bday"
+            max={maxDate}
+            defaultValue={profile.date_of_birth ?? ""}
           />
         </div>
 

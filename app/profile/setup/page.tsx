@@ -5,7 +5,6 @@ import { connection } from "next/server";
 import ProfileForm from "@/app/profile/setup/profile-form";
 import { isInvalidRefreshTokenError } from "@/lib/auth/session";
 import { getStudentProfile } from "@/lib/profile-data";
-import { isAcademicProfileComplete } from "@/lib/profile";
 import { createClient } from "@/lib/supabase/server";
 
 export default function ProfileSetupPage() {
@@ -17,9 +16,9 @@ export default function ProfileSetupPage() {
           <span className="brand-name">class<span>sync</span></span>
         </Link>
         <p className="auth-eyebrow">IIEST SHIBPUR STUDENT PORTAL</p>
-        <h1 id="profile-setup-title">Complete your profile</h1>
+        <h1 id="profile-setup-title">Your student profile</h1>
         <p className="auth-description">
-          Add your academic details to continue to your student dashboard.
+          Review or update your personal and academic details.
         </p>
         <Suspense fallback={<p className="auth-loading" role="status">Loading your profile...</p>}>
           <ProfileSetupContent />
@@ -55,10 +54,6 @@ async function ProfileSetupContent() {
     throw new Error(`Unable to load your academic profile: ${profileError.message}`);
   }
 
-  if (isAcademicProfileComplete(profile)) {
-    redirect("/");
-  }
-
   if (!profile) {
     return (
       <p className="auth-message error" role="alert">
@@ -69,6 +64,13 @@ async function ProfileSetupContent() {
 
   const metadataName = claims.user_metadata?.full_name;
   const suggestedName = typeof metadataName === "string" ? metadataName : "";
+  const maxDate = new Date().toISOString().slice(0, 10);
 
-  return <ProfileForm profile={profile} suggestedName={suggestedName} />;
+  return (
+    <ProfileForm
+      profile={profile}
+      suggestedName={suggestedName}
+      maxDate={maxDate}
+    />
+  );
 }
