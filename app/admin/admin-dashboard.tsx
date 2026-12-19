@@ -1,5 +1,3 @@
-import type { StudentProfile } from "@/lib/profile";
-
 type IconName =
   | "overview"
   | "users"
@@ -11,8 +9,16 @@ type IconName =
   | "chart"
   | "arrow";
 
-type AdminStudentProfile = StudentProfile & {
-  date_of_birth?: string | null;
+type AdminStudentProfile = {
+  id: string;
+  full_name: string | null;
+  roll_number: string | null;
+  department: string | null;
+  branch: string | null;
+  admission_year: number | null;
+  graduation_year: number | null;
+  current_semester: number | null;
+  date_of_birth: string | null;
 };
 
 function formatDateOfBirth(dateOfBirth: string | null | undefined): string {

@@ -4,7 +4,7 @@ import type { StudentProfile } from "@/lib/profile";
 type ServerSupabaseClient = Awaited<ReturnType<typeof createClient>>;
 
 const PROFILE_COLUMNS =
-  "id, full_name, date_of_birth, roll_number, department, branch, admission_year, graduation_year, current_semester";
+  "id, full_name, date_of_birth, roll_number, department, primary_department_id, academic_program_id, academic_semester_id, batch_id, section_id, admission_year, graduation_year, current_semester";
 
 export async function getStudentProfile(
   supabase: ServerSupabaseClient,

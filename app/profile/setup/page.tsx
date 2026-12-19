@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import ProfileForm from "@/app/profile/setup/profile-form";
 import { isInvalidRefreshTokenError } from "@/lib/auth/session";
+import type { DepartmentOption } from "@/lib/academic-options";
 import { getStudentProfile } from "@/lib/profile-data";
 import { createClient } from "@/lib/supabase/server";
 
@@ -62,6 +63,17 @@ async function ProfileSetupContent() {
     );
   }
 
+  const { data: departmentRows, error: departmentsError } = await supabase
+    .from("departments")
+    .select("id, name, code")
+    .eq("is_active", true)
+    .order("name");
+
+  const departments: DepartmentOption[] = (departmentRows ?? []).map((row) => ({
+    id: row.id,
+    name: row.name,
+    code: row.code,
+  }));
   const metadataName = claims.user_metadata?.full_name;
   const suggestedName = typeof metadataName === "string" ? metadataName : "";
   const maxDate = new Date().toISOString().slice(0, 10);
@@ -69,6 +81,8 @@ async function ProfileSetupContent() {
   return (
     <ProfileForm
       profile={profile}
+      departments={departments}
+      departmentLoadError={departmentsError ? "Departments could not be loaded. Refresh the page to try again." : ""}
       suggestedName={suggestedName}
       maxDate={maxDate}
     />
