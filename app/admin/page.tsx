@@ -49,8 +49,26 @@ async function AdminContent() {
     redirect("/");
   }
 
+  const {
+    data: profiles,
+    count: registeredUsers,
+    error: profilesError,
+  } = await supabase
+    .from("profiles")
+    .select(
+      "id, full_name, roll_number, department, branch, admission_year, graduation_year, current_semester, date_of_birth",
+      { count: "exact" }
+    )
+    .order("created_at", { ascending: false });
+
+  if (profilesError || !profiles || registeredUsers === null) {
+    throw new Error("Unable to load student profiles.");
+  }
+
   const ownerEmail =
     typeof claims.email === "string" ? claims.email : "Primary Owner";
 
-  return <AdminDashboard ownerEmail={ownerEmail} />;
+  const dashboardProps = { ownerEmail, profiles, registeredUsers };
+
+  return <AdminDashboard {...dashboardProps} />;
 }

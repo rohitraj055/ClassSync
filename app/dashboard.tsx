@@ -1,8 +1,16 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import type {
+  DashboardCollection,
+  DashboardItem,
+  DashboardPage,
+  DashboardProfile,
+  StudentDashboardData,
+} from "@/lib/dashboard-data";
 
 type IconName =
   | "dashboard"
@@ -11,16 +19,14 @@ type IconName =
   | "users"
   | "clock"
   | "settings"
-  | "search"
-  | "bell"
   | "menu"
   | "close"
   | "arrow"
   | "chevron"
   | "pin"
-  | "check"
   | "megaphone"
-  | "file";
+  | "file"
+  | "layers";
 
 function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
   const common = {
@@ -48,10 +54,6 @@ function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
       return <svg {...common}><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>;
     case "settings":
       return <svg {...common}><circle cx="12" cy="12" r="3" /><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.6a8 8 0 0 1-1.7 1L16 21h-3l-.3-2a8 8 0 0 1-1.8-.7l-1.7.7-1.5-2.5 1.4-1.2a8 8 0 0 1 0-2l-1.4-1.2 1.5-2.5 1.7.7a8 8 0 0 1 1.8-.7L13 7h3l.3 1.9a8 8 0 0 1 1.7 1l1.7-.6 1.4 2.4-1.4 1.1a8 8 0 0 1 0 2.2Z" /></svg>;
-    case "search":
-      return <svg {...common}><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 4.5 4.5" /></svg>;
-    case "bell":
-      return <svg {...common}><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4" /></svg>;
     case "menu":
       return <svg {...common}><path d="M4 7h16M4 12h16M4 17h16" /></svg>;
     case "close":
@@ -62,241 +64,375 @@ function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
       return <svg {...common}><path d="m9 18 6-6-6-6" /></svg>;
     case "pin":
       return <svg {...common}><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="2.5" /></svg>;
-    case "check":
-      return <svg {...common}><path d="m5 12 4 4L19 6" /></svg>;
     case "megaphone":
       return <svg {...common}><path d="m3 11 18-5v12L3 13v-2ZM11 15l2 6h-4l-2-7M21 10v4" /></svg>;
     case "file":
       return <svg {...common}><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6M8 13h8M8 17h8" /></svg>;
+    case "layers":
+      return <svg {...common}><path d="m12 3 9 5-9 5-9-5 9-5ZM3 12l9 5 9-5M3 16l9 5 9-5" /></svg>;
   }
 }
 
-const navigation: { label: string; icon: IconName; href: string; soon?: boolean }[] = [
-  { label: "Dashboard", icon: "dashboard", href: "#dashboard" },
-  { label: "Attendance", icon: "calendar", href: "#attendance" },
-  { label: "Timetable", icon: "clock", href: "#timetable" },
-  { label: "Notes & Resources", icon: "book", href: "#resources", soon: true },
-  { label: "Community", icon: "users", href: "#community", soon: true },
-  { label: "Deadlines", icon: "file", href: "#deadlines" },
-  { label: "Settings", icon: "settings", href: "#settings", soon: true },
+const navigation: {
+  label: string;
+  icon: IconName;
+  href: string;
+  page: DashboardPage;
+}[] = [
+  { label: "Dashboard", icon: "dashboard", href: "/", page: "dashboard" },
+  { label: "My subjects", icon: "book", href: "/subjects", page: "subjects" },
+  { label: "Timetable", icon: "clock", href: "/timetable", page: "timetable" },
+  { label: "Announcements", icon: "megaphone", href: "/announcements", page: "announcements" },
+  { label: "Study resources", icon: "file", href: "/resources", page: "resources" },
+  { label: "Explore branches", icon: "users", href: "/explore", page: "explore" },
+  { label: "My profile", icon: "settings", href: "/profile", page: "profile" },
 ];
 
-const stats = [
-  { label: "Overall attendance", value: "87%", detail: "+2.4% this month", tone: "blue", icon: "calendar" as const },
-  { label: "Classes today", value: "4", detail: "Next class at 09:00 AM", tone: "violet", icon: "book" as const },
-  { label: "Pending assignments", value: "3", detail: "1 due this week", tone: "amber", icon: "file" as const },
-  { label: "Upcoming exams", value: "2", detail: "First one in 12 days", tone: "green", icon: "clock" as const },
-];
+const pageDetails: Record<DashboardPage, { title: string; description: string }> = {
+  dashboard: {
+    title: "Your academic overview",
+    description: "A focused view of your programme, classes and campus updates.",
+  },
+  subjects: {
+    title: "My subjects",
+    description: "Courses and offerings connected to your academic profile.",
+  },
+  timetable: {
+    title: "Today's timetable",
+    description: "Your schedule is filtered to your programme and current semester.",
+  },
+  announcements: {
+    title: "Announcements",
+    description: "Campus updates available to your academic community.",
+  },
+  resources: {
+    title: "Study resources",
+    description: "Academic materials available to your programme and campus.",
+  },
+  explore: {
+    title: "Explore other branches",
+    description: "Discover programmes across IIEST without changing your profile.",
+  },
+  profile: {
+    title: "Your profile",
+    description: "Your academic identity and current enrolment details.",
+  },
+};
 
-const classes = [
-  { time: "09:00", end: "10:00", subject: "Data Structures & Algorithms", code: "CS 201 · Lecture", room: "LBS 201", color: "blue" },
-  { time: "10:15", end: "11:15", subject: "Discrete Mathematics", code: "MA 203 · Lecture", room: "ECE 101", color: "violet" },
-  { time: "12:00", end: "13:00", subject: "Digital Logic Design", code: "EC 205 · Tutorial", room: "LBS 105", color: "amber" },
-  { time: "14:00", end: "15:00", subject: "Engineering Economics", code: "HU 201 · Lecture", room: "Seminar Hall", color: "green" },
-];
-
-const attendance = [
-  { subject: "Data Structures", percentage: 94, attended: "17/18", color: "blue" },
-  { subject: "Discrete Mathematics", percentage: 88, attended: "15/17", color: "violet" },
-  { subject: "Digital Logic Design", percentage: 82, attended: "14/17", color: "amber" },
-  { subject: "Engineering Economics", percentage: 76, attended: "13/17", color: "rose" },
-];
-
-const announcements = [
-  { category: "DEPARTMENT", title: "CSE project topic selection is now open", detail: "Choose your project group and submit a topic by Friday.", time: "2 hours ago", color: "blue" },
-  { category: "CAMPUS", title: "Library extended hours this week", detail: "The central library will remain open until 11 PM during mid-sem prep.", time: "Yesterday", color: "violet" },
-  { category: "ACADEMICS", title: "Data Structures tutorial moved to Room 204", detail: "The Thursday tutorial will be held in LBS 204 instead.", time: "Nov 21", color: "amber" },
-];
-
-const deadlines = [
-  { day: "26", month: "NOV", title: "Algorithms problem set", course: "Data Structures · Assignment", color: "blue" },
-  { day: "28", month: "NOV", title: "Logic design lab report", course: "Digital Logic · Lab report", color: "violet" },
-  { day: "02", month: "DEC", title: "Economics case study", course: "Engineering Economics · Project", color: "amber" },
-];
+function initialsFor(name: string): string {
+  return (
+    name
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0])
+      .join("")
+      .toUpperCase() || "S"
+  );
+}
 
 function Sidebar({
+  activePage,
   onNavigate,
   open,
   displayName,
   email,
   initials,
+  academic,
 }: {
-  onNavigate?: () => void;
-  open?: boolean;
+  activePage: DashboardPage;
+  onNavigate: () => void;
+  open: boolean;
   displayName: string;
   email: string;
   initials: string;
+  academic: StudentDashboardData["academic"];
 }) {
   return (
     <aside className={`sidebar ${open ? "sidebar-open" : ""}`}>
-      <a className="brand" href="#dashboard" onClick={onNavigate} aria-label="ClassSync dashboard">
+      <Link className="brand" href="/" onClick={onNavigate} aria-label="ClassSync dashboard">
         <span className="brand-mark"><span /></span>
         <span className="brand-name">class<span>sync</span></span>
-      </a>
+      </Link>
 
-      <div className="workspace-label">WORKSPACE</div>
+      <div className="workspace-label">STUDENT WORKSPACE</div>
       <nav className="nav-list" aria-label="Main navigation">
-        {navigation.map((item, index) => {
-          const content = (
-            <>
-              <Icon name={item.icon} size={18} />
-              <span>{item.label}</span>
-              {item.soon && <span className="soon-label">Soon</span>}
-              {item.label === "Deadlines" && <span className="nav-count">3</span>}
-            </>
-          );
-          return item.soon ? (
-            <div className="nav-item coming-soon" aria-disabled="true" key={item.label}>{content}</div>
-          ) : (
-            <a
-              href={item.href}
-              className={`nav-item ${index === 0 ? "active" : ""}`}
-              aria-current={index === 0 ? "page" : undefined}
-              key={item.label}
-              onClick={onNavigate}
-            >
-              {content}
-            </a>
-          );
-        })}
+        {navigation.map((item) => (
+          <Link
+            href={item.href}
+            className={`nav-item ${activePage === item.page ? "active" : ""}`}
+            aria-current={activePage === item.page ? "page" : undefined}
+            key={item.page}
+            onClick={onNavigate}
+          >
+            <Icon name={item.icon} size={18} />
+            <span>{item.label}</span>
+          </Link>
+        ))}
       </nav>
 
       <div className="sidebar-bottom">
         <div className="term-card">
           <div className="term-icon"><Icon name="calendar" size={16} /></div>
-          <div><span className="term-caption">CURRENT TERM</span><strong>Autumn semester</strong><small>2026 – 2027</small></div>
+          <div>
+            <span className="term-caption">YOUR CURRENT TERM</span>
+            <strong>{academic.semester}</strong>
+            <small>{academic.academicYear || academic.batch}</small>
+          </div>
         </div>
-        <div className="profile-button">
+        <Link className="profile-button" href="/profile" onClick={onNavigate}>
           <span className="avatar">{initials}</span>
-          <span className="profile-copy"><strong>{displayName}</strong><small>{email}</small></span>
-          <span className="profile-menu">···</span>
-        </div>
+          <span className="profile-copy"><strong>{displayName}</strong><small>{email || "Student account"}</small></span>
+          <span className="profile-menu" aria-hidden="true">···</span>
+        </Link>
       </div>
     </aside>
   );
 }
 
-function PanelTitle({ eyebrow, title, action }: { eyebrow?: string; title: string; action?: string }) {
+function PanelTitle({
+  eyebrow,
+  title,
+  href,
+  action,
+}: {
+  eyebrow?: string;
+  title: string;
+  href?: string;
+  action?: string;
+}) {
   return (
     <div className="panel-title">
       <div>
         {eyebrow && <span className="panel-eyebrow">{eyebrow}</span>}
         <h2>{title}</h2>
       </div>
-      {action && <a className="text-link" href="#dashboard">{action}<Icon name="chevron" size={15} /></a>}
+      {href && action && (
+        <Link className="text-link" href={href}>
+          {action}<Icon name="chevron" size={15} />
+        </Link>
+      )}
     </div>
   );
 }
 
-function StatCard({ label, value, detail, tone, icon }: (typeof stats)[number]) {
+function EmptyState({ title, message }: { title: string; message: string }) {
   return (
-    <article className="stat-card">
-      <div className={`stat-icon ${tone}`}><Icon name={icon} size={18} /></div>
-      <div className="stat-label">{label}</div>
-      <div className="stat-value">{value}</div>
-      <div className={`stat-detail ${tone === "blue" ? "positive" : ""}`}>
-        {tone === "blue" && <span className="trend-arrow">↗</span>}
-        {detail}
+    <div className="dashboard-empty">
+      <span className="empty-icon"><Icon name="layers" size={20} /></span>
+      <strong>{title}</strong>
+      <p>{message}</p>
+    </div>
+  );
+}
+
+function RecordList({
+  collection,
+  emptyTitle,
+  emptyMessage,
+  limit,
+}: {
+  collection: DashboardCollection;
+  emptyTitle: string;
+  emptyMessage: string;
+  limit?: number;
+}) {
+  if (collection.error) {
+    return <p className="dashboard-inline-error" role="status">{collection.error}</p>;
+  }
+
+  const items = limit ? collection.items.slice(0, limit) : collection.items;
+
+  if (!items.length) {
+    return <EmptyState title={emptyTitle} message={emptyMessage} />;
+  }
+
+  return (
+    <div className="dashboard-record-list">
+      {items.map((item) => <RecordCard item={item} key={item.id} />)}
+    </div>
+  );
+}
+
+function RecordCard({ item }: { item: DashboardItem }) {
+  return (
+    <article className="dashboard-record">
+      <div className="dashboard-record-icon"><Icon name="file" size={16} /></div>
+      <div className="dashboard-record-copy">
+        <h3>{item.title}</h3>
+        <p>{item.summary}</p>
+        {item.details.length > 0 && (
+          <div className="dashboard-record-meta">
+            {item.details.map((detail) => <span key={detail}>{detail}</span>)}
+          </div>
+        )}
       </div>
+      {item.dateLabel && <time className="dashboard-record-date">{item.dateLabel}</time>}
     </article>
   );
 }
 
-function TimetableCard() {
+function CollectionPanel({
+  title,
+  eyebrow,
+  collection,
+  href,
+  action,
+  emptyTitle,
+  emptyMessage,
+  limit,
+}: {
+  title: string;
+  eyebrow: string;
+  collection: DashboardCollection;
+  href: string;
+  action: string;
+  emptyTitle: string;
+  emptyMessage: string;
+  limit?: number;
+}) {
   return (
-    <section className="panel timetable-panel" id="timetable">
-      <PanelTitle eyebrow="MONDAY, NOVEMBER 23" title="Today's schedule" action="Full timetable" />
-      <div className="schedule-list">
-        {classes.map((item, index) => (
-          <article className={`schedule-row ${index === 0 ? "current-class" : ""}`} key={item.subject}>
-            <div className="schedule-time"><strong>{item.time}</strong><span>{item.end}</span></div>
-            <div className={`schedule-marker ${item.color}`} />
-            <div className="schedule-info">
-              <strong>{item.subject}</strong>
-              <span>{item.code}</span>
-            </div>
-            <div className="schedule-room"><Icon name="pin" size={14} />{item.room}</div>
-            {index === 0 && <span className="now-tag">UP NEXT</span>}
-          </article>
-        ))}
-      </div>
-      <div className="schedule-footer"><span className="footer-dot" />Your day is looking good — 4 classes scheduled</div>
+    <section className="panel dashboard-data-panel">
+      <PanelTitle eyebrow={eyebrow} title={title} href={href} action={action} />
+      <RecordList
+        collection={collection}
+        emptyTitle={emptyTitle}
+        emptyMessage={emptyMessage}
+        limit={limit}
+      />
     </section>
   );
 }
 
-function AttendanceCard() {
+function AcademicOverview({ data }: { data: StudentDashboardData }) {
+  const cards = [
+    { label: "Department", value: data.academic.department, icon: "users" as const, tone: "blue" },
+    { label: "Programme", value: data.academic.programme, icon: "book" as const, tone: "violet" },
+    { label: "Current semester", value: data.academic.semester, icon: "calendar" as const, tone: "amber" },
+    { label: "Cohort", value: data.academic.batch, icon: "layers" as const, tone: "green" },
+  ];
+
   return (
-    <section className="panel attendance-panel" id="attendance">
-      <PanelTitle eyebrow="KEEP UP THE GOOD WORK" title="Attendance overview" action="View details" />
-      <div className="attendance-summary">
-        <div className="attendance-ring"><div><strong>87<span>%</span></strong><small>OVERALL</small></div></div>
-        <div className="attendance-note"><span className="status-indicator" />You’re above the 75%<br />minimum in all subjects.</div>
-      </div>
-      <div className="subject-list">
-        {attendance.map((item) => (
-          <div className="subject-row" key={item.subject}>
-            <div className="subject-topline"><span>{item.subject}</span><strong>{item.percentage}% <small>{item.attended}</small></strong></div>
-            <div className="progress-track"><span className={item.color} style={{ width: `${item.percentage}%` }} /></div>
+    <>
+      {data.academic.error && <p className="dashboard-inline-error" role="status">{data.academic.error}</p>}
+      <section className="stats-grid grid grid-cols-2 gap-2.5 min-[768px]:grid-cols-4 min-[768px]:gap-[15px]" aria-label="Academic profile summary">
+        {cards.map((card) => (
+          <article className="stat-card" key={card.label}>
+            <div className={`stat-icon ${card.tone}`}><Icon name={card.icon} size={18} /></div>
+            <div className="stat-label">{card.label}</div>
+            <div className="stat-value stat-value-text">{card.value}</div>
+            <div className="stat-detail">{card.label === "Cohort" ? data.academic.section : "From your academic profile"}</div>
+          </article>
+        ))}
+      </section>
+    </>
+  );
+}
+
+function ExplorePanel({ data }: { data: StudentDashboardData }) {
+  return (
+    <section className="panel dashboard-data-panel explore-panel">
+      <PanelTitle
+        eyebrow="CONNECTED ACROSS BRANCHES"
+        title="Explore other departments"
+        href="/explore"
+        action="Explore all"
+      />
+      {data.departmentsError ? (
+        <p className="dashboard-inline-error" role="status">{data.departmentsError}</p>
+      ) : data.departments.length ? (
+        <div className="explore-grid">
+          {data.departments.slice(0, 6).map((department) => (
+            <article className="explore-card" key={department.id}>
+              <span className="explore-code">{department.code || "IIEST"}</span>
+              <h3>{department.name}</h3>
+              <p>{department.description || `${department.programmes.length} academic programmes`}</p>
+              <div className="explore-programmes">
+                {department.programmes.slice(0, 3).map((programme) => (
+                  <span key={programme.id}>{programme.name}</span>
+                ))}
+                {department.programmes.length > 3 && (
+                  <span>+{department.programmes.length - 3} more</span>
+                )}
+              </div>
+              <div className="explore-counts">
+                <span>{department.subjectCount} subjects</span>
+                <span>{department.resourceCount} resources</span>
+              </div>
+            </article>
+          ))}
+        </div>
+      ) : (
+        <EmptyState
+          title="Department catalogue is empty"
+          message="Departments will appear here when the academic catalogue is available."
+        />
+      )}
+    </section>
+  );
+}
+
+function ProfilePanel({
+  profile,
+  data,
+  displayName,
+  email,
+}: {
+  profile: DashboardProfile;
+  data: StudentDashboardData;
+  displayName: string;
+  email: string;
+}) {
+  const details = [
+    ["Full name", displayName],
+    ["Email", email || "Not provided"],
+    ["Roll number", profile.roll_number || "Not provided"],
+    ["Department", data.academic.department],
+    ["Programme", data.academic.programme],
+    ["Current semester", data.academic.semester],
+    ["Admission year", profile.admission_year?.toString() || "Not provided"],
+    ["Graduation year", profile.graduation_year?.toString() || "Not provided"],
+    ["Batch", data.academic.batch],
+    ["Section", data.academic.section],
+  ];
+
+  return (
+    <section className="panel dashboard-data-panel profile-detail-panel">
+      <PanelTitle eyebrow="YOUR ACADEMIC IDENTITY" title="Profile details" />
+      <dl className="profile-detail-grid">
+        {details.map(([label, value]) => (
+          <div className="profile-detail" key={label}>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
           </div>
         ))}
-      </div>
-      <div className="attendance-footnote"><span>ⓘ</span> Attendance is based on classes held this semester.</div>
+      </dl>
+      <Link className="profile-edit-link" href="/profile/setup">
+        Update academic profile <Icon name="arrow" size={15} />
+      </Link>
     </section>
   );
 }
 
-function AnnouncementsCard() {
-  return (
-    <section className="panel announcement-panel" id="announcements">
-      <PanelTitle eyebrow="STAY IN THE LOOP" title="Recent announcements" action="All announcements" />
-      <div className="announcement-list">
-        {announcements.map((item) => (
-          <article className="announcement-row" key={item.title}>
-            <div className={`announcement-icon ${item.color}`}><Icon name="megaphone" size={17} /></div>
-            <div className="announcement-copy">
-              <div className="announcement-meta"><span className={`category ${item.color}`}>{item.category}</span><span>{item.time}</span></div>
-              <h3>{item.title}</h3>
-              <p>{item.detail}</p>
-            </div>
-            <a href="#announcements" className="announcement-open" aria-label={`Read ${item.title}`}><Icon name="arrow" size={16} /></a>
-          </article>
-        ))}
-      </div>
-    </section>
-  );
-}
-
-function DeadlinesCard() {
-  return (
-    <section className="panel deadlines-panel" id="deadlines">
-      <PanelTitle eyebrow="DON'T MISS A THING" title="Upcoming deadlines" action="View calendar" />
-      <div className="deadline-list">
-        {deadlines.map((item) => (
-          <article className="deadline-row" key={item.title}>
-            <div className={`deadline-date ${item.color}`}><strong>{item.day}</strong><span>{item.month}</span></div>
-            <div className="deadline-copy"><h3>{item.title}</h3><span>{item.course}</span></div>
-            <span className="deadline-status"><span />Due soon</span>
-          </article>
-        ))}
-      </div>
-      <a href="#deadlines" className="calendar-link"><Icon name="calendar" size={16} />See your full academic calendar<Icon name="chevron" size={15} /></a>
-    </section>
-  );
-}
-
-export default function Dashboard({ displayName, email }: { displayName: string; email: string }) {
+export default function Dashboard({
+  activePage,
+  profile,
+  displayName,
+  email,
+  data,
+}: {
+  activePage: DashboardPage;
+  profile: DashboardProfile;
+  displayName: string;
+  email: string;
+  data: StudentDashboardData;
+}) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState("");
   const router = useRouter();
-  const initials = displayName
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0])
-    .join("")
-    .toUpperCase();
+  const initials = initialsFor(displayName);
+  const { title, description } = pageDetails[activePage];
 
   async function handleLogout() {
     setLoggingOut(true);
@@ -316,29 +452,30 @@ export default function Dashboard({ displayName, email }: { displayName: string;
   }
 
   return (
-    <div className="dashboard-shell min-h-screen bg-background text-foreground" id="dashboard">
+    <div className="dashboard-shell min-h-screen bg-background text-foreground">
       <div className="mobile-bar">
         <button className="icon-button mobile-menu-button" type="button" onClick={() => setSidebarOpen(!sidebarOpen)} aria-label={sidebarOpen ? "Close menu" : "Open menu"}>
           <Icon name={sidebarOpen ? "close" : "menu"} />
         </button>
-        <a className="brand mobile-brand" href="#dashboard"><span className="brand-mark"><span /></span><span className="brand-name">class<span>sync</span></span></a>
-        <button className="icon-button mobile-bell" type="button" aria-label="Notifications"><Icon name="bell" /></button>
+        <Link className="brand mobile-brand" href="/"><span className="brand-mark"><span /></span><span className="brand-name">class<span>sync</span></span></Link>
+        <Link className="icon-button mobile-bell" href="/announcements" aria-label="Announcements"><Icon name="megaphone" /></Link>
       </div>
       {sidebarOpen && <button className="sidebar-backdrop" type="button" aria-label="Close navigation" onClick={() => setSidebarOpen(false)} />}
       <Sidebar
+        activePage={activePage}
         open={sidebarOpen}
         onNavigate={() => setSidebarOpen(false)}
         displayName={displayName}
         email={email}
         initials={initials}
+        academic={data.academic}
       />
 
       <main className="main-content">
         <header className="topbar">
-          <div className="breadcrumb"><span>Workspace</span><Icon name="chevron" size={14} /><strong>Dashboard</strong></div>
+          <div className="breadcrumb"><span>Student workspace</span><Icon name="chevron" size={14} /><strong>{pageDetails[activePage].title}</strong></div>
           <div className="topbar-actions">
-            <label className="search-box"><Icon name="search" size={17} /><input type="search" placeholder="Search anything..." aria-label="Search dashboard" /><kbd>⌘ K</kbd></label>
-            <button className="icon-button notification-button" type="button" aria-label="Notifications"><Icon name="bell" size={18} /><span /></button>
+            <Link className="icon-button notification-button" href="/announcements" aria-label="View announcements"><Icon name="megaphone" size={18} /></Link>
             <span className="topbar-divider" />
             <div className="topbar-user"><span className="avatar small-avatar">{initials}</span><span>{displayName}</span></div>
             <button className="logout-button" type="button" onClick={handleLogout} disabled={loggingOut}>
@@ -351,28 +488,122 @@ export default function Dashboard({ displayName, email }: { displayName: string;
           {logoutError && <p className="dashboard-auth-error" role="alert">{logoutError}</p>}
           <section className="welcome-row">
             <div>
-              <div className="welcome-kicker"><span className="sun-icon">☀</span> MONDAY, NOVEMBER 23, 2026</div>
-              <h1>Good morning, {displayName.split(/\s+/)[0]}<span>.</span></h1>
-              <p>Here&apos;s what&apos;s happening with your academics.</p>
+              <div className="welcome-kicker"><span className="sun-icon">✦</span> PERSONALIZED FOR YOUR ACADEMICS</div>
+              <h1>{activePage === "dashboard" ? `Welcome, ${displayName.split(/\s+/)[0]}` : title}<span>.</span></h1>
+              <p>{description}</p>
             </div>
             <div className="campus-chip"><span className="campus-pulse" />IIEST Shibpur <span className="campus-separator">·</span> Student portal</div>
           </section>
 
-          <section className="stats-grid grid grid-cols-2 gap-2.5 min-[768px]:grid-cols-4 min-[768px]:gap-[15px]" aria-label="Academic summary">
-            {stats.map((stat) => <StatCard key={stat.label} {...stat} />)}
-          </section>
+          {activePage === "dashboard" && (
+            <>
+              <AcademicOverview data={data} />
+              <div className="primary-grid">
+                <CollectionPanel
+                  eyebrow="YOUR PROGRAMME"
+                  title="My subjects"
+                  collection={data.subjects}
+                  href="/subjects"
+                  action="All subjects"
+                  emptyTitle="No subjects available yet"
+                  emptyMessage="Subjects for your programme and semester will appear here when they are published."
+                  limit={4}
+                />
+                <CollectionPanel
+                  eyebrow="YOUR DAY"
+                  title="Today's timetable"
+                  collection={data.timetable}
+                  href="/timetable"
+                  action="Full timetable"
+                  emptyTitle="Nothing scheduled today"
+                  emptyMessage="There are no timetable entries available for your academic profile today."
+                  limit={4}
+                />
+              </div>
+              <div className="secondary-grid">
+                <CollectionPanel
+                  eyebrow="CAMPUS UPDATES"
+                  title="Recent announcements"
+                  collection={data.announcements}
+                  href="/announcements"
+                  action="All announcements"
+                  emptyTitle="No announcements yet"
+                  emptyMessage="Relevant academic and campus announcements will appear here."
+                  limit={3}
+                />
+                <CollectionPanel
+                  eyebrow="LEARN AND SHARE"
+                  title="Latest study resources"
+                  collection={data.resources}
+                  href="/resources"
+                  action="Browse resources"
+                  emptyTitle="No study resources yet"
+                  emptyMessage="Resources shared with your academic community will appear here."
+                  limit={3}
+                />
+              </div>
+              <ExplorePanel data={data} />
+            </>
+          )}
 
-          <div className="primary-grid">
-            <TimetableCard />
-            <AttendanceCard />
-          </div>
+          {activePage === "subjects" && (
+            <CollectionPanel
+              eyebrow="PROGRAMME AND SEMESTER"
+              title="Subjects for your profile"
+              collection={data.subjects}
+              href="/explore"
+              action="Explore departments"
+              emptyTitle="No subjects available yet"
+              emptyMessage="Your programme and semester have no published subject offerings yet."
+            />
+          )}
 
-          <div className="secondary-grid">
-            <AnnouncementsCard />
-            <DeadlinesCard />
-          </div>
+          {activePage === "timetable" && (
+            <CollectionPanel
+              eyebrow="TODAY"
+              title="Your schedule"
+              collection={data.timetable}
+              href="/subjects"
+              action="View subjects"
+              emptyTitle="Nothing scheduled today"
+              emptyMessage="There are no timetable entries available for your academic profile today."
+            />
+          )}
 
-          <footer className="dashboard-footer"><span>ClassSync</span><span>Made for your campus life <span className="footer-heart">♥</span></span><span>Demo student dashboard</span></footer>
+          {activePage === "announcements" && (
+            <CollectionPanel
+              eyebrow="CAMPUS UPDATES"
+              title="For your academic community"
+              collection={data.announcements}
+              href="/explore"
+              action="Explore branches"
+              emptyTitle="No announcements yet"
+              emptyMessage="Relevant announcements will appear here when they are available."
+            />
+          )}
+
+          {activePage === "resources" && (
+            <CollectionPanel
+              eyebrow="LEARN AND SHARE"
+              title="Academic resources"
+              collection={data.resources}
+              href="/explore"
+              action="Explore branches"
+              emptyTitle="No study resources yet"
+              emptyMessage="Resources shared with your academic community will appear here."
+            />
+          )}
+
+          {activePage === "explore" && <ExplorePanel data={data} />}
+
+          {activePage === "profile" && (
+            <>
+              {data.academic.error && <p className="dashboard-inline-error" role="status">{data.academic.error}</p>}
+              <ProfilePanel profile={profile} data={data} displayName={displayName} email={email} />
+            </>
+          )}
+
+          <footer className="dashboard-footer"><span>ClassSync</span><span>Personalized by branch. Connected across branches.</span><span>IIEST Shibpur</span></footer>
         </div>
       </main>
     </div>
